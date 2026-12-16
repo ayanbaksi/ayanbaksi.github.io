@@ -56,7 +56,9 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
       setMode('IDLE');
     }, 140);
   };
-  $$('[data-morph]').forEach((el) => {
+  const bind = (el) => {
+    if (el.dataset.morphBound) return;
+    el.dataset.morphBound = '1';
     el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(el); });
     el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hide(el); });
     el.addEventListener('focus', () => show(el));
@@ -67,7 +69,8 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
       clearTimeout(touchTimer);
       touchTimer = setTimeout(() => hide(el), 3200);
     });
-  });
+  };
+  $$('[data-morph]').forEach(bind);
   // warm the cache in idle time so the first hover is instant
   const warm = [...new Set($$('[data-morph]').map((el) => el.dataset.morph))];
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60));
@@ -206,8 +209,9 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
   const go = (id) => () => scrollToId(id);
   const commands = [
     { k: 'about', d: 'Who I am', run: go('about') },
-    { k: 'work', d: 'Where I have worked', run: go('work') },
+    { k: 'journey', d: 'From college to today', run: go('journey') },
     { k: 'projects', d: 'Things I built', run: go('projects') },
+    { k: 'code', d: 'Live from GitHub', run: go('code') },
     { k: 'stack', d: 'Tools I use', run: go('skills') },
     { k: 'music', d: 'The chord pad', run: go('music') },
     { k: 'contact', d: 'Get in touch', run: go('contact') },
@@ -217,6 +221,7 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
     { k: 'burst', d: 'Blow the particle field apart', run: () => { world && world.shock(innerWidth * 0.7, innerHeight / 2); setMode('BURST', 1200); } },
     { k: 'strum', d: 'Play an E minor chord', run: () => play('Em') },
     { k: 'top', d: 'Back to the start', run: () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }) },
+    { k: 'terminal', d: 'Switch to a shell (try help)', keep: true, run: () => termOn() },
   ];
   let filtered = commands, sel = 0, lastFocus = null;
   const render = () => {
@@ -235,13 +240,165 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
     });
     if (!filtered.length) list.innerHTML = '<li aria-disabled="true"><span>No command matches</span></li>';
   };
-  const open = () => { lastFocus = document.activeElement; dlg.hidden = false; input.value = ''; sel = 0; render(); input.focus(); };
+  const open = (asTerm) => {
+    lastFocus = document.activeElement; dlg.hidden = false; input.value = ''; sel = 0;
+    if (asTerm === true) termOn(); else { termOff(); render(); }
+    input.focus();
+  };
   const close = () => { dlg.hidden = true; lastFocus && lastFocus.focus && lastFocus.focus(); };
-  const run = (i) => { const c = filtered[i]; if (!c) return; close(); c.run(); };
-  $('.cmd-open').addEventListener('click', open);
+
+  // ---------- terminal mode ----------
+  const box = $('.cmdk-box', dlg), out = $('.term-out', dlg), prompt = $('.cmdk-prompt', dlg), foot = $('.cmdk-foot', dlg);
+  const PS = 'ayan@portfolio:~$';
+  const defaultPh = input.placeholder, defaultFoot = foot.innerHTML;
+  let term = false;
+  const hist = [];
+  let hi = 0;
+  const print = (text, cls = '') => {
+    const line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = text;
+    out.append(line);
+    out.scrollTop = out.scrollHeight;
+  };
+  const termOn = () => {
+    term = true;
+    box.classList.add('is-term');
+    prompt.textContent = PS;
+    input.placeholder = 'Type help and press Enter';
+    input.setAttribute('aria-label', 'Terminal command');
+    foot.innerHTML = '<span>help for commands</span><span>↑ for history</span><span>exit to leave</span>';
+    if (!out.childElementCount) {
+      print('portfolio-sh 1.0, a tiny shell for this site.', 'dim');
+      print('Type help to see what it can do.', 'dim');
+    }
+    input.value = '';
+    input.focus();
+  };
+  const termOff = () => {
+    term = false;
+    box.classList.remove('is-term');
+    prompt.textContent = 'ab://';
+    input.placeholder = defaultPh;
+    input.setAttribute('aria-label', 'Command');
+    foot.innerHTML = defaultFoot;
+  };
+  const text = (sel) => ($(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+  const SECTIONS = ['about', 'journey', 'projects', 'code', 'skills', 'music', 'contact'];
+  const alias = { stack: 'skills', work: 'journey', home: 'top', '~': 'top', '..': 'top' };
+  const exec = (raw) => {
+    const line = raw.trim();
+    print(`${PS} ${line}`, 'cmd');
+    if (!line) return;
+    hist.push(line); hi = hist.length;
+    const [cmd, ...args] = line.split(/\s+/);
+    const arg = (args[0] || '').toLowerCase();
+    const leave = (fn) => setTimeout(() => { close(); fn(); }, 450);
+    switch (cmd.toLowerCase()) {
+      case 'help':
+        [
+          'whoami          who is this',
+          'ls              list sections',
+          'cd <section>    go to a section',
+          'cat <file>      about, journey, stack, contact',
+          'open <site>     github, linkedin',
+          'email           copy my email address',
+          'neofetch        system info, sort of',
+          'burst, strum    make some noise',
+          'date, clear, exit',
+        ].forEach((l) => print(l));
+        break;
+      case 'whoami':
+        print('Ayan Baksi. SDE II at Tese, Bangalore.');
+        print('Full-stack: Next.js, Node.js and MongoDB, with Kubernetes underneath.');
+        break;
+      case 'ls':
+        print(SECTIONS.map((x) => (x === 'skills' ? 'stack' : x)).join('   '));
+        break;
+      case 'cd': {
+        const id = alias[arg] || arg;
+        if (!id) { print('Usage: cd <section>. Try ls.', 'dim'); break; }
+        if (id !== 'top' && !SECTIONS.includes(id)) { print(`cd: no such section: ${arg}`, 'err'); break; }
+        print(`Going to ${id === 'skills' ? 'stack' : id}…`, 'dim');
+        leave(() => (id === 'top' ? scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }) : scrollToId(id)));
+        break;
+      }
+      case 'cat':
+        if (arg === 'about') { print(text('#about .lede')); print(text('#about .lede + p')); }
+        else if (arg === 'journey' || arg === 'work') $$('#journey .stop').forEach((st) => print(`${st.querySelector('.when').textContent.padEnd(30)} ${st.querySelector('h3').childNodes[0].textContent.trim()}`));
+        else if (arg === 'stack' || arg === 'skills') $$('.skills > div').forEach((d) => print(`${d.querySelector('dt').textContent.padEnd(16)} ${$$('dd span', d).map((x) => x.textContent).join(', ')}`));
+        else if (arg === 'contact') { print('email     ayanbaksi2002@gmail.com'); print('github    github.com/ayanbaksi'); print('linkedin  linkedin.com/in/ayan-baksi-318a14298'); }
+        else print(arg ? `cat: ${arg}: no such file` : 'Usage: cat <file>. Files: about, journey, stack, contact', arg ? 'err' : 'dim');
+        break;
+      case 'open':
+        if (arg === 'github') { print('Opening GitHub…', 'dim'); window.open('https://github.com/ayanbaksi', '_blank', 'noopener'); }
+        else if (arg === 'linkedin') { print('Opening LinkedIn…', 'dim'); window.open('https://www.linkedin.com/in/ayan-baksi-318a14298/', '_blank', 'noopener'); }
+        else print('Usage: open github or open linkedin', 'dim');
+        break;
+      case 'email':
+        $('[data-copy]').click();
+        print('Copied ayanbaksi2002@gmail.com', 'dim');
+        break;
+      case 'neofetch': {
+        const art = ['    _   ___  ', '   /_\\ | _ ) ', '  / _ \\| _ \\ ', ' /_/ \\_\\___/ '];
+        const info = [
+          'ayan@portfolio',
+          `engine     three.js, ${N.toLocaleString('en-US')} particles`,
+          `shapes     ${$$('[data-shape]').length} sections, each its own form`,
+          'host       GitHub Pages',
+          'location   Bangalore, India',
+        ];
+        info.forEach((l, i) => print(`${(art[i] || '             ')}  ${l}`, i === 0 ? 'hot' : ''));
+        break;
+      }
+      case 'date':
+        print(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full', timeStyle: 'short' }) + ' in Bangalore');
+        break;
+      case 'burst':
+        print('Boom.', 'dim');
+        leave(() => { world && world.shock(innerWidth * 0.7, innerHeight / 2); setMode('BURST', 1200); });
+        break;
+      case 'strum':
+        play('Em');
+        print('E minor, open position.', 'dim');
+        break;
+      case 'clear':
+        out.innerHTML = '';
+        break;
+      case 'exit':
+      case 'q':
+        out.innerHTML = '';
+        termOff(); render();
+        break;
+      case 'sudo':
+        if (args.join(' ').toLowerCase().startsWith('hire')) {
+          print('[sudo] permission granted. Opening contact…', 'hot');
+          leave(() => scrollToId('contact'));
+        } else print('Nice try.', 'dim');
+        break;
+      default:
+        print(`command not found: ${cmd}. Type help.`, 'err');
+    }
+  };
+  const run = (i) => { const c = filtered[i]; if (!c) return; if (!c.keep) close(); c.run(); };
+  $('.cmd-open').addEventListener('click', () => open());
   dlg.addEventListener('pointerdown', (e) => { if (e.target === dlg) close(); });
-  input.addEventListener('input', () => { sel = 0; render(); });
+  input.addEventListener('input', () => { if (term) return; sel = 0; render(); });
   input.addEventListener('keydown', (e) => {
+    if (term) {
+      if (e.key === 'Enter') { exec(input.value); input.value = ''; e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { if (hi > 0) input.value = hist[--hi]; e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { hi = Math.min(hist.length, hi + 1); input.value = hist[hi] || ''; e.preventDefault(); }
+      else if (e.key === 'Escape') close();
+      else if (e.key === 'Tab') {
+        e.preventDefault();
+        const words = ['help', 'whoami', 'ls', 'cd', 'cat', 'open', 'email', 'neofetch', 'burst', 'strum', 'date', 'clear', 'exit', ...SECTIONS, 'stack', 'github', 'linkedin'];
+        const parts = input.value.split(' '), last = parts.pop();
+        const m = last && words.find((w) => w.startsWith(last.toLowerCase()));
+        if (m) { parts.push(m); input.value = parts.join(' ') + (parts.length === 1 ? ' ' : ''); }
+      }
+      return;
+    }
     if (e.key === 'ArrowDown') { sel = (sel + 1) % Math.max(1, filtered.length); render(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { sel = (sel - 1 + filtered.length) % Math.max(1, filtered.length); render(); e.preventDefault(); }
     else if (e.key === 'Enter') { run(sel); e.preventDefault(); }
@@ -252,6 +409,10 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
     if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.target.closest('input, textarea'))) {
       e.preventDefault();
       dlg.hidden ? open() : close();
+    } else if (e.key === '`' && !e.target.closest('input, textarea')) {
+      e.preventDefault();
+      dlg.hidden ? open(true) : close();
     }
   });
+  return { bind };
 }

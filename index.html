@@ -9,6 +9,12 @@
     <meta property="og:title" content="Ayan Baksi, full-stack engineer" />
     <meta property="og:description" content="Full-stack engineer building sustainable-finance and ESG data platforms." />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ayanbaksi.github.io/" />
+    <meta property="og:image" content="https://ayanbaksi.github.io/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ayan Baksi's portfolio: a sphere of glowing particles with the name in large type" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>document.documentElement.classList.add("js")</script>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
@@ -43,8 +49,9 @@
       <a class="mono-mark" href="#top" aria-label="Ayan Baksi, back to top">AB</a>
       <nav aria-label="Sections">
         <a href="#about">About</a>
-        <a href="#work">Work</a>
+        <a href="#journey">Journey</a>
         <a href="#projects">Projects</a>
+        <a href="#code">Code</a>
         <a href="#skills">Stack</a>
         <a href="#contact">Contact</a>
       </nav>
@@ -87,28 +94,51 @@
         </div>
       </section>
 
-      <section id="work" class="panel-wrap" data-shape="helix" data-label="Work">
-        <div class="panel">
-          <p class="panel-tag">Work</p>
-          <h2 data-scramble>Trajectory</h2>
-          <p class="panel-note">Hover a role to see where it was.</p>
-          <ol class="timeline">
-            <li data-morph="word:TESE" tabindex="0">
-              <p class="when">Aug 2025 to now</p>
-              <h3>SDE II, Tese <span>via Wityliti Automation, Bangalore</span></h3>
-              <p>Multi-tenant Next.js, Node.js and MongoDB apps with secure APIs. Moved the ESG calculation engine to a new stack, with <strong>139 of 139</strong> results matching in a parallel run. Reporting across GRI, SASB and 2X, climate adaptation planning, and an end-to-end encrypted chat between small businesses and banks, on Kubernetes.</p>
-            </li>
-            <li data-morph="word:TGB" tabindex="0">
-              <p class="when">Aug 2023 to Aug 2025</p>
-              <h3>Full Stack Web Developer, TGB Infotech <span>Kolkata</span></h3>
-              <p>REST APIs that lifted efficiency by <strong>25%</strong>, MySQL and MongoDB tuning that cut query time by <strong>20%</strong>, and React and Next.js front ends that load <strong>30%</strong> faster.</p>
-            </li>
-            <li data-morph="word:VIRTUSA" tabindex="0">
-              <p class="when">May to Aug 2023</p>
-              <h3>Intern, Delivery, Virtusa <span>Chennai</span></h3>
-              <p>An inventory system in React, Spring Boot and MySQL, with barcode scanning that cut data-entry errors by <strong>30%</strong> and OTP sign-in through AWS SES.</p>
-            </li>
-          </ol>
+      <section id="journey" class="journey" data-shape="journey" data-label="Journey" data-pin>
+        <div class="journey-pin">
+          <div class="panel journey-panel">
+            <p class="panel-tag">Journey</p>
+            <h2 data-scramble>The route so far</h2>
+            <p class="panel-note">Scroll to travel. Each stop lights up as you pass it.</p>
+            <ol class="stops">
+              <li class="stop" data-stop="0">
+                <p class="when">Until 2023 · Asansol</p>
+                <h3>Where it started</h3>
+                <p>BTech in Electronics and Communication at Asansol Engineering College, finished in 2023. Oracle Certified Java Associate (SE 8) along the way.</p>
+              </li>
+              <li class="stop" data-stop="1">
+                <p class="when">2020 · On stage</p>
+                <h3>The other half</h3>
+                <p>Placed <strong>2nd</strong> at JIS SAMMAN 2020 among 25 colleges, and grew the Chinho Official YouTube channel to <strong>21.1K</strong> subscribers.</p>
+              </li>
+              <li class="stop" data-stop="2" data-morph="word:VIRTUSA">
+                <p class="when">May to Aug 2023 · Chennai</p>
+                <h3>Intern, Delivery, Virtusa</h3>
+                <p>An inventory system in React, Spring Boot and MySQL, with barcode scanning that cut data-entry errors by <strong>30%</strong> and OTP sign-in through AWS SES.</p>
+              </li>
+              <li class="stop" data-stop="3" data-morph="word:TGB">
+                <p class="when">Aug 2023 to Aug 2025 · Kolkata</p>
+                <h3>Full Stack Web Developer, TGB Infotech</h3>
+                <p>REST APIs that lifted efficiency by <strong>25%</strong>, MySQL and MongoDB tuning that cut query time by <strong>20%</strong>, and React and Next.js front ends that load <strong>30%</strong> faster.</p>
+              </li>
+              <li class="stop" data-stop="4" data-morph="word:TESE">
+                <p class="when">Aug 2025 to now · Bangalore</p>
+                <h3>SDE II, Tese <span>via Wityliti Automation</span></h3>
+                <p>Multi-tenant Next.js, Node.js and MongoDB apps with secure APIs. Moved the ESG calculation engine to a new stack, with <strong>139 of 139</strong> results matching in a parallel run. Reporting across GRI, SASB and 2X, climate adaptation planning, and an end-to-end encrypted chat between small businesses and banks, on Kubernetes.</p>
+              </li>
+              <li class="stop" data-stop="5">
+                <p class="when">Dec 2026 · Online</p>
+                <h3>This site</h3>
+                <p>Forty thousand particles, custom shaders and a route you can scroll. Built in the open and shipped to GitHub Pages.</p>
+              </li>
+              <li class="stop" data-stop="6">
+                <p class="when">Next</p>
+                <h3>Still climbing</h3>
+                <p>More open source, more live projects and steady LeetCode practice. If you are building something good, <a href="#contact">say hello</a>.</p>
+              </li>
+            </ol>
+            <div class="stop-track" aria-hidden="true"><i class="stop-fill"></i></div>
+          </div>
         </div>
       </section>
 
@@ -138,6 +168,21 @@
             </article>
           </div>
           <a class="link-arrow" href="https://github.com/ayanbaksi" rel="noopener">More on GitHub</a>
+        </div>
+      </section>
+
+      <section id="code" class="panel-wrap" data-shape="network" data-label="Open source">
+        <div class="panel">
+          <p class="panel-tag">Open source</p>
+          <h2 data-scramble>Live from GitHub</h2>
+          <p class="panel-note" data-gh-note>Recently pushed public repos, pulled straight from GitHub.</p>
+          <div class="gh-stats">
+            <div><b data-gh="repos">–</b><span>public repos</span></div>
+            <div><b data-gh="followers">–</b><span>followers</span></div>
+            <div><b data-gh="since">–</b><span>on GitHub since</span></div>
+          </div>
+          <ul class="repos" data-repos></ul>
+          <a class="btn magnetic gh-more" href="https://github.com/ayanbaksi" target="_blank" rel="noopener"><span>Open my GitHub</span></a>
         </div>
       </section>
 
@@ -201,8 +246,9 @@
 
     <div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
       <div class="cmdk-box">
-        <div class="cmdk-head"><span class="cmdk-prompt">ab://</span><input type="text" placeholder="Type a command: work, stack, burst, email…" aria-label="Command" autocomplete="off" spellcheck="false" /></div>
+        <div class="cmdk-head"><span class="cmdk-prompt">ab://</span><input type="text" placeholder="Type a command: journey, stack, terminal…" aria-label="Command" autocomplete="off" spellcheck="false" /></div>
         <ul class="cmdk-list" role="listbox"></ul>
+        <div class="term-out" role="log" aria-live="polite"></div>
         <p class="cmdk-foot"><span>↑ ↓ to move</span><span>Enter to run</span><span>Esc to close</span></p>
       </div>
     </div>

@@ -6,6 +6,7 @@ import './style.css';
 import * as S from './shapes.js';
 import { createWorld } from './world.js';
 import { setupInteractions } from './interact.js';
+import { loadGitHub } from './github.js';
 
 // Fill in to show the LeetCode link in the contact section.
 const LINKS = { leetcode: '' };
@@ -88,10 +89,31 @@ const hudName = $('.hud-name');
 const hudLine = $('.hud-line');
 const hudShape = $('[data-shape-name]');
 let world = null;
-let mids = [];
+let ranges = [];
+// A normal section owns one point (its middle). A pinned section owns a stretch of scroll
+// from the moment its top reaches the middle of the screen until its bottom does.
 const measure = () => {
-  mids = sections.map((s) => s.offsetTop + s.offsetHeight / 2);
+  ranges = sections.map((s) => {
+    const mid = s.offsetTop + s.offsetHeight / 2;
+    if (!('pin' in s.dataset)) return [mid, mid];
+    return [s.offsetTop + innerHeight / 2, s.offsetTop + s.offsetHeight - innerHeight / 2];
+  });
 };
+const JI = SHAPE_ORDER.indexOf('journey');
+const journeySec = sections[JI];
+const stops = journeySec ? $$('.stop', journeySec) : [];
+const stopFill = journeySec && $('.stop-fill', journeySec);
+const STOPS = stops.length || 7;
+let activeStop = -1;
+const track = journeySec && $('.stop-track', journeySec);
+const dots = track ? stops.map((_, k) => {
+  const d = document.createElement('b');
+  d.style.left = `${(k / (STOPS - 1)) * 100}%`;
+  track.append(d);
+  return d;
+}) : [];
+const stopCount = track ? Object.assign(document.createElement('span'), { className: 'stop-count' }) : null;
+stopCount && track.append(stopCount);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let current = -1;
 
@@ -99,10 +121,12 @@ function layoutFor(i) {
   const shape = SHAPE_ORDER[i];
   const portrait = innerWidth < 860;
   if (portrait) {
+    if (shape === 'journey') return { x: 0, y: 1.55, s: 0.6 };
     if (shape === 'text') return { x: 0, y: 3.1, s: 0.5 };
     if (shape === 'core') return { x: 0, y: 2.3, s: 0.85 };
     return { x: 0, y: 0.4, s: 0.9 };
   }
+  if (shape === 'journey') return { x: 2.7, y: 0, s: 0.92 };
   if (shape === 'text') return { x: 0, y: 2.05, s: 0.78 };
   if (shape === 'core') return { x: 2.9, y: 0.05, s: 1 };
   return { x: 2.55, y: 0, s: 1 };
@@ -110,14 +134,37 @@ function layoutFor(i) {
 
 function onScroll() {
   const c = scrollY + innerHeight / 2;
-  let i = 0;
-  while (i < mids.length - 1 && c > mids[i + 1]) i++;
+  const L = ranges.length;
   let p;
-  if (i >= mids.length - 1) p = mids.length - 1;
-  else if (c < mids[0]) p = 0;
-  else p = i + smooth(0.28, 0.72, (c - mids[i]) / (mids[i + 1] - mids[i]));
+  if (c <= ranges[0][1]) p = 0;
+  else if (c >= ranges[L - 1][0]) p = L - 1;
+  else {
+    let i = 0;
+    while (i < L - 1 && c >= ranges[i + 1][0]) i++;
+    if (c <= ranges[i][1]) p = i;
+    else p = i + smooth(0.28, 0.72, (c - ranges[i][1]) / (ranges[i + 1][0] - ranges[i][1]));
+  }
   const near = Math.round(p);
   world && world.setProgress(p);
+  if (JI >= 0) {
+    const [a, b] = ranges[JI];
+    const ju = Math.min(1, Math.max(0, (c - a) / Math.max(1, b - a)));
+    const f = ju * (STOPS - 1);
+    const k = Math.min(STOPS - 2, Math.floor(f));
+    // The traveller lingers at each stop and moves between them.
+    const u = (k + smooth(0.3, 0.75, f - k)) / (STOPS - 1);
+    const stop = Math.round(f);
+    const on = Math.max(0, 1 - Math.abs(p - JI) * 1.6);
+    world && world.setJourney(on, u, stop);
+    if (stop !== activeStop) {
+      activeStop = stop;
+      stops.forEach((el, n) => el.classList.toggle('is-active', n === stop));
+      dots.forEach((d, n) => { d.classList.toggle('is-on', n === stop); d.classList.toggle('is-past', n < stop); });
+      if (stopCount) stopCount.textContent = `${String(stop + 1).padStart(2, '0')} / ${String(STOPS).padStart(2, '0')}`;
+      journeySec.style.setProperty('--stop', stop);
+    }
+    stopFill && stopFill.style.setProperty('--p', u.toFixed(4));
+  }
   if (near !== current) {
     current = near;
     const sec = sections[near];
@@ -146,7 +193,7 @@ function scrollToId(id) {
   const el = id === 'top' ? document.body : document.getElementById(id);
   if (!el) return;
   const sec = el.closest('[data-shape]') || el;
-  const y = id === 'top' ? 0 : sec.offsetTop + sec.offsetHeight / 2 - innerHeight / 2;
+  const y = id === 'top' ? 0 : 'pin' in sec.dataset ? sec.offsetTop : sec.offsetTop + sec.offsetHeight / 2 - innerHeight / 2;
   scrollTo({ top: Math.max(0, y), behavior: reduced ? 'auto' : 'smooth' });
 }
 $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
@@ -165,7 +212,7 @@ const io = new IntersectionObserver((entries) => {
     $$('h2[data-scramble]', e.target).forEach(scramble);
     io.unobserve(e.target);
   });
-}, { threshold: 0.18 });
+}, { threshold: 0, rootMargin: '0px 0px -22% 0px' });
 
 // ---------- clock ----------
 const clock = $('[data-clock]');
@@ -230,6 +277,7 @@ async function boot() {
   await nextFrame();
   const gens = {
     core: () => S.core(N), planet: () => S.planet(N), helix: () => S.helix(N), terrain: () => S.terrain(N),
+    journey: () => S.journey(N), network: () => S.network(N),
     lattice: () => S.lattice(N), waveform: () => S.waveform(N), text: () => S.text(N, 'HELLO', '"Anybody Variable", sans-serif'),
   };
   const shapes = [S.scatter(N)];
@@ -258,7 +306,8 @@ async function boot() {
   await new Promise((r) => setTimeout(r, reduced ? 50 : 450));
   root.classList.add('is-ready');
   world && world.start();
-  setupInteractions({ world, N, small, reduced, scrollToId });
+  const ui = setupInteractions({ world, N, small, reduced, scrollToId });
+  loadGitHub({ bind: ui && ui.bind, onLayout: () => { measure(); onScroll(); } });
   $$('.hero [data-scramble]').forEach((el, k) => setTimeout(() => scramble(el), 250 + k * 180));
   sections.forEach((s) => io.observe(s));
 }

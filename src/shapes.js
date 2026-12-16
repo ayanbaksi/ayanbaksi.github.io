@@ -261,3 +261,90 @@ export function galaxy(n) {
   }
   return a;
 }
+
+// ---------- the journey: a path that rises through each stop ----------
+export const JOURNEY_STOPS = [
+  [-0.7, -2.55, 0.35], [1.05, -1.7, -0.35], [-1.15, -0.85, 0.45], [0.95, 0.0, -0.45],
+  [-0.85, 0.85, 0.35], [1.0, 1.7, -0.25], [0.05, 2.55, 0.3],
+];
+
+// Centripetal-ish Catmull-Rom through the stops; u in [0, 1].
+export function journeyPoint(u, out = [0, 0, 0]) {
+  const P = JOURNEY_STOPS, segs = P.length - 1;
+  const f = Math.min(Math.max(u, 0), 1) * segs;
+  const i = Math.min(Math.floor(f), segs - 1);
+  const t = f - i;
+  const p0 = P[Math.max(i - 1, 0)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(i + 2, segs)];
+  const t2 = t * t, t3 = t2 * t;
+  for (let k = 0; k < 3; k++) {
+    out[k] = 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
+  }
+  return out;
+}
+
+export function journey(n) {
+  const a = new Float32Array(n * 3);
+  const P = JOURNEY_STOPS;
+  const q = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const r = Math.random();
+    if (r < 0.52) {
+      // the road itself: a thin glowing tube
+      journeyPoint(Math.random(), q);
+      const ang = Math.random() * TAU, rad = Math.pow(Math.random(), 2) * 0.07;
+      a.set([q[0] + Math.cos(ang) * rad, q[1] + Math.sin(ang) * rad * 0.6, q[2] + Math.sin(ang) * rad], i * 3);
+    } else if (r < 0.84) {
+      // a marker at every stop: a ring and a bright core
+      const s = P[i % P.length];
+      const ang = Math.random() * TAU;
+      if (Math.random() < 0.7) {
+        const rad = 0.3 + rand(-0.012, 0.012);
+        a.set([s[0] + Math.cos(ang) * rad, s[1] + Math.sin(ang) * rad, s[2] + rand(-0.01, 0.01)], i * 3);
+      } else {
+        const rad = Math.pow(Math.random(), 2) * 0.09;
+        const [x, y, z] = fib(Math.floor(Math.random() * 400), 400);
+        a.set([s[0] + x * rad, s[1] + y * rad, s[2] + z * rad], i * 3);
+      }
+    } else {
+      // dust drifting around the route
+      journeyPoint(Math.random(), q);
+      const [x, y, z] = fib(Math.floor(Math.random() * 999), 999);
+      const rad = 0.25 + Math.random() * 1.1;
+      a.set([q[0] + x * rad, q[1] + y * rad * 0.5, q[2] + z * rad], i * 3);
+    }
+  }
+  return a;
+}
+
+// ---------- open source: a network of nodes and links ----------
+export function network(n) {
+  const a = new Float32Array(n * 3);
+  const nodes = [];
+  const M = 46;
+  for (let i = 0; i < M; i++) {
+    const [x, y, z] = fib(i, M);
+    const r = 1.2 + Math.random() * 1.4;
+    nodes.push([x * r * 1.25, y * r * 0.95, z * r]);
+  }
+  const edges = [];
+  nodes.forEach((p, i) => {
+    const near = nodes.map((q, j) => [j, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2])
+      .filter(([j]) => j !== i).sort((x, y) => x[1] - y[1]).slice(0, 2);
+    near.forEach(([j]) => { if (i < j || !edges.some(([x, y]) => x === j && y === i)) edges.push([i, j]); });
+  });
+  for (let i = 0; i < n; i++) {
+    if (i % 3 === 0) {
+      const p = nodes[i % M];
+      const big = i % M < 8 ? 0.16 : 0.08;
+      const [x, y, z] = fib(Math.floor(Math.random() * 300), 300);
+      const rad = Math.pow(Math.random(), 0.7) * big;
+      a.set([p[0] + x * rad, p[1] + y * rad, p[2] + z * rad], i * 3);
+    } else {
+      const [s, e] = edges[i % edges.length];
+      const t = Math.random();
+      const p = nodes[s], q = nodes[e];
+      a.set([p[0] + (q[0] - p[0]) * t + rand(-0.01, 0.01), p[1] + (q[1] - p[1]) * t + rand(-0.01, 0.01), p[2] + (q[2] - p[2]) * t], i * 3);
+    }
+  }
+  return a;
+}

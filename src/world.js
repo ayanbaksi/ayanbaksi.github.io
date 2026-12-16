@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { journeyPoint, JOURNEY_STOPS } from './shapes.js';
 
 const BG = 0x060914;
 
@@ -39,6 +40,7 @@ uniform vec3 uColA; uniform vec3 uColB; uniform vec3 uColC; uniform float uDim;
 uniform float uAlt; uniform mat3 uAltRot;
 uniform vec3 uShockPos; uniform float uShockT; uniform float uShockAmp;
 uniform float uHold; uniform float uAudio;
+uniform float uJOn; uniform float uJY; uniform vec3 uJStop;
 attribute vec3 aFrom; attribute vec3 aTo; attribute vec3 aAlt; attribute vec4 aRand;
 varying vec3 vColor; varying float vAlpha;
 ${NOISE}
@@ -46,6 +48,7 @@ void main(){
   float t = clamp((uMix - aRand.x * 0.3) / 0.7, 0., 1.);
   t = t * t * (3. - 2. * t);
   vec3 p = mix(aFrom, aTo, t);
+  vec3 base = p;
   float mid = sin(t * 3.14159265);
 
   // hover shape, staggered so it assembles like a print head
@@ -89,8 +92,15 @@ void main(){
   vec3 col = mix(uColA, uColB, aRand.z);
   col = mix(col, uColC, max(spark, ta * step(0.82, aRand.z)));
   col += (mid + ring * 2. + uAudio) * 0.35 * uColB;
+  // journey: the road ahead stays dim, the road behind is lit, the current stop glows
+  float ahead = smoothstep(uJY - 0.12, uJY + 0.4, base.y);
+  vec3 dj = base - uJStop;
+  float nearStop = exp(-dot(dj, dj) * 7.) * uJOn;
+  col = mix(col, uColC, nearStop * 0.85);
+  gl_PointSize *= 1. + nearStop * 0.9;
   vColor = col;
-  vAlpha = (0.22 + 0.3 * aRand.y + mid * 0.15 + ta * 0.12 + ring * 0.6 + uHold * 0.15) * uDim;
+  vAlpha = (0.22 + 0.3 * aRand.y + mid * 0.15 + ta * 0.12 + ring * 0.6 + uHold * 0.15 + nearStop * 0.35) * uDim;
+  vAlpha *= mix(1., 1. - ahead * 0.8, uJOn);
 }`;
 
 const FRAG = /* glsl */ `
@@ -189,6 +199,7 @@ export function createWorld(canvas, { shapes, reducedMotion = false }) {
     uAlt: { value: 0 }, uAltRot: { value: new THREE.Matrix3() },
     uShockPos: { value: new THREE.Vector3() }, uShockT: { value: 99 }, uShockAmp: { value: 0 },
     uHold: { value: 0 }, uAudio: { value: 0 },
+    uJOn: { value: 0 }, uJY: { value: -9 }, uJStop: { value: new THREE.Vector3(0, -9, 0) },
   };
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG,
@@ -201,6 +212,17 @@ export function createWorld(canvas, { shapes, reducedMotion = false }) {
   spin.add(points);
   scene.add(rig);
 
+  // ---- journey traveller: a hot point that rides the route ----
+  const traveller = new THREE.Group();
+  const tCore = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffd2bf, transparent: true }));
+  const tHalo = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff6b3d, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+  traveller.add(tCore, tHalo);
+  traveller.visible = false;
+  spin.add(traveller);
+  const jp = [0, 0, 0];
+  let jOnTarget = 0, jU = 0, jUTarget = 0, jStop = 0;
+  const jStopTarget = new THREE.Vector3(0, -9, 0);
+
   // ---- orbit rings ----
   const ringMat = new THREE.LineBasicMaterial({ color: 0x4a6fa8, transparent: true, opacity: 0.28 });
   const rings = [];
@@ -212,6 +234,7 @@ export function createWorld(canvas, { shapes, reducedMotion = false }) {
     }
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), k === 1 ? ringMat.clone() : ringMat);
     if (k === 1) { line.material.color.set(0xff6b3d); line.material.opacity = 0.18; }
+    line.userData.op = line.material.opacity;
     line.rotation.set(rx, 0, rz);
     // a bead that travels each ring
     const bead = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: k === 1 ? 0xff6b3d : 0xbfe3ff }));
@@ -340,16 +363,38 @@ export function createWorld(canvas, { shapes, reducedMotion = false }) {
     }
 
     const k3 = 1 - Math.exp(-dt * 3);
+    // journey state
+    const kj = reducedMotion ? 1 : 1 - Math.exp(-dt * 4);
+    uniforms.uJOn.value += (jOnTarget - uniforms.uJOn.value) * kj;
+    const jOn = uniforms.uJOn.value;
+    jU += (jUTarget - jU) * (reducedMotion ? 1 : 1 - Math.exp(-dt * 5));
+    journeyPoint(jU, jp);
+    uniforms.uJY.value = jOn > 0.01 ? jp[1] : -9;
+    uniforms.uJStop.value.lerp(jStopTarget, kj);
+    traveller.visible = jOn > 0.03;
+    traveller.position.set(jp[0], jp[1], jp[2]);
+    tCore.material.opacity = jOn;
+    tHalo.material.opacity = 0.3 * jOn * (0.8 + 0.2 * Math.sin(clock.t * 5));
+    tHalo.scale.setScalar(1 + 0.25 * Math.sin(clock.t * 3));
+    rings.forEach((r) => { r.material.opacity = r.userData.op * (1 - jOn * 0.8); });
+    // keep the traveller near the same height on screen while the route scrolls past
+    const ty = layoutTarget.y - jp[1] * layoutTarget.s * 0.6 * jOn;
     rig.position.x += (layoutTarget.x - rig.position.x) * k3;
-    rig.position.y += (layoutTarget.y - rig.position.y) * k3;
+    rig.position.y += (ty - rig.position.y) * k3;
     rig.scale.setScalar(rig.scale.x + (layoutTarget.s - rig.scale.x) * k3);
 
     ptrSmooth.lerp(pointer, 1 - Math.exp(-dt * 4));
     if (!reducedMotion) {
       // slow down while a hover shape is showing, so it stays readable
-      const baseSpin = 0.07 * (1 - uniforms.uAlt.value);
+      const baseSpin = 0.07 * (1 - uniforms.uAlt.value) * (1 - jOn);
       spinVel += (baseSpin - spinVel) * (1 - Math.exp(-dt * 1.2));
       spin.rotation.y += dt * spinVel;
+      if (jOn > 0.01) {
+        // face the route and sway gently, so the path reads as a path
+        const TAU = Math.PI * 2;
+        const home = Math.round(spin.rotation.y / TAU) * TAU + Math.sin(clock.t * 0.35) * 0.32;
+        spin.rotation.y += (home - spin.rotation.y) * (1 - Math.exp(-dt * 2.5)) * jOn;
+      }
       rig.rotation.x = -ptrSmooth.y * 0.18;
       rig.rotation.y = ptrSmooth.x * 0.25;
       rings.forEach((r, k) => {
@@ -403,6 +448,11 @@ export function createWorld(canvas, { shapes, reducedMotion = false }) {
       kick();
     },
     setProgress(p) { mixTarget = p + 1; if (reducedMotion) kick(); },
+    setJourney(on, u, stop) {
+      jOnTarget = on; jUTarget = u;
+      if (stop !== jStop || on) { jStop = stop; const s = JOURNEY_STOPS[Math.max(0, Math.min(JOURNEY_STOPS.length - 1, stop))]; jStopTarget.set(s[0], s[1], s[2]); }
+      if (reducedMotion) kick();
+    },
     setLayout(l) { layoutTarget = l; if (reducedMotion) { rig.position.set(l.x, l.y, 0); rig.scale.setScalar(l.s); kick(); } },
     // show a hover shape (positions in rig space), or null to let it go
     showAlt(positions) {
