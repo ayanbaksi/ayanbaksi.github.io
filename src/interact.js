@@ -221,6 +221,7 @@ export function setupInteractions({ world, N, small, reduced, scrollToId }) {
     { k: 'burst', d: 'Blow the particle field apart', run: () => { world && world.shock(innerWidth * 0.7, innerHeight / 2); setMode('BURST', 1200); } },
     { k: 'strum', d: 'Play an E minor chord', run: () => play('Em') },
     { k: 'top', d: 'Back to the start', run: () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }) },
+    ...$$('.card').filter((c) => $('.card-links a', c)).map((c) => { const a = $('.card-links a', c); return { k: $('h3', c).textContent.toLowerCase(), d: `Open the ${$('.card-meta', c).textContent.toLowerCase()} app`, run: () => window.open(a.href, '_blank', 'noopener') }; }),
     { k: 'terminal', d: 'Switch to a shell (try help)', keep: true, run: () => termOn() },
   ];
   let filtered = commands, sel = 0, lastFocus = null;

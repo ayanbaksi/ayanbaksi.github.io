@@ -129,6 +129,18 @@ strong { color: var(--ice); font-weight: 500; }
 .card-meta { margin: 0 0 6px; color: var(--ice); }
 .card p { margin: 0 0 8px; font-size: 15.5px; }
 .card .stack { margin: 0; color: var(--dim); }
+.cards-h { font: 400 12px/1.4 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--hot); margin: 30px 0 12px; }
+.panel-wide { width: min(760px, 100%); }
+.cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cards-2 .card { display: flex; flex-direction: column; }
+.card-big { padding-top: 0; overflow: hidden; }
+.card-big img { display: block; width: calc(100% + 40px); max-width: none; height: auto; margin: 0 -20px 18px; border-bottom: 1px solid var(--line); }
+.card .card-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: auto 0 0; padding-top: 12px; }
+.card-links a { font: 500 14px/1.4 var(--mono); color: var(--ink); text-underline-offset: 4px; text-decoration-color: var(--hot); }
+.card-links a:hover { color: var(--hot); }
+.card-links a + a { color: var(--dim); }
+.cards-note { font-size: 14px; color: var(--dim); }
+@media (max-width: 640px) { .cards-2 { grid-template-columns: minmax(0, 1fr); } }
 .link-arrow { font: 500 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; display: inline-flex; gap: 10px; align-items: center; }
 .link-arrow::after { content: '→'; color: var(--hot); transition: transform 0.25s; }
 .link-arrow:hover::after { transform: translateX(5px); }
@@ -239,6 +251,8 @@ strong { color: var(--ice); font-weight: 500; }
 /* ---------- panels: tilt, glare, notes ---------- */
 .panel { --rx: 0deg; --ry: 0deg; --gx: 50%; --gy: 50%; transform-style: preserve-3d; }
 .js .is-in .panel { transform: perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry)); transition: opacity 0.9s ease, transform 0.35s ease-out; }
+.js .is-in .panel-wide { transform: none; } /* too tall to tilt */
+.panel-wide { background: rgba(8, 12, 26, 0.82); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .panel .glare { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(500px circle at var(--gx) var(--gy), rgba(127, 208, 255, 0.08), transparent 45%); opacity: 0; transition: opacity 0.3s; }
 .panel:hover .glare { opacity: 1; }
 .panel-note { font: 400 12px/1.4 var(--mono); letter-spacing: 0.08em; color: var(--ice); margin: -10px 0 20px; }

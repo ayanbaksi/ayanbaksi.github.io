@@ -92,10 +92,12 @@ let world = null;
 let ranges = [];
 // A normal section owns one point (its middle). A pinned section owns a stretch of scroll
 // from the moment its top reaches the middle of the screen until its bottom does.
+// A section much taller than the screen is read from its top, not its middle.
+const isTall = (s) => s.offsetHeight > innerHeight * 1.3;
 const measure = () => {
   ranges = sections.map((s) => {
     const mid = s.offsetTop + s.offsetHeight / 2;
-    if (!('pin' in s.dataset)) return [mid, mid];
+    if (!('pin' in s.dataset) && !isTall(s)) return [mid, mid];
     return [s.offsetTop + innerHeight / 2, s.offsetTop + s.offsetHeight - innerHeight / 2];
   });
 };
@@ -193,7 +195,7 @@ function scrollToId(id) {
   const el = id === 'top' ? document.body : document.getElementById(id);
   if (!el) return;
   const sec = el.closest('[data-shape]') || el;
-  const y = id === 'top' ? 0 : 'pin' in sec.dataset ? sec.offsetTop : sec.offsetTop + sec.offsetHeight / 2 - innerHeight / 2;
+  const y = id === 'top' ? 0 : 'pin' in sec.dataset || isTall(sec) ? sec.offsetTop : sec.offsetTop + sec.offsetHeight / 2 - innerHeight / 2;
   scrollTo({ top: Math.max(0, y), behavior: reduced ? 'auto' : 'smooth' });
 }
 $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
